@@ -1,0 +1,17 @@
+payload,label
+| net user hacker /add,1
+|  net  user  hacker  /add,1
+| net user hacker /add,1
+|  NET  USER  HACKER  /ADD,1
+| net user hacker /add%00,1
+fCAgTkVUICBVU0VSICBIQUNLRVIgIC9BREQ=,1
+' OR 1=1--,1
+; uname -a,1
+; UName -A,1
+; UNAME -A,1
+;    uname    -a,1
+;    uname    -a#,1
+%3b UName -A,1
+| net user hacker /add,1
+; uname -a,1
+JTNiIFVOYW1lIC1B,1

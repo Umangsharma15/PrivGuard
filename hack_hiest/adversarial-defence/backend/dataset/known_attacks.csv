@@ -1,0 +1,108 @@
+payload|label
+' OR '1'='1|1
+' OR '1'='1'--|1
+' OR 1=1--|1
+admin'--|1
+' OR 'x'='x|1
+'; DROP TABLE users;--|1
+1; DROP TABLE users--|1
+' UNION SELECT null|1
+' UNION SELECT username password FROM users--|1
+' UNION ALL SELECT NULL--|1
+1 UNION SELECT 1 2 3--|1
+' AND 1=2 UNION SELECT 1 table_name FROM information_schema.tables--|1
+SELECT * FROM users WHERE id=1|1
+SELECT username FROM admin--|1
+INSERT INTO users VALUES hacker pass|1
+DELETE FROM users WHERE 1=1|1
+UPDATE users SET password=hacked|1
+' AND SLEEP(5)--|1
+'; WAITFOR DELAY 0:0:5--|1
+1; SELECT LOAD_FILE /etc/passwd--|1
+<script>alert('XSS')</script>|1
+<script>document.cookie</script>|1
+<img src=x onerror=alert(1)>|1
+<svg onload=alert(1)>|1
+javascript:alert(document.cookie)|1
+<body onload=alert('XSS')>|1
+"><script>alert(1)</script>|1
+'><script>alert(document.cookie)</script>|1
+<iframe src=javascript:alert(1)>|1
+<input type=text onfocus=alert(1) autofocus>|1
+../../../../etc/passwd|1
+../../../../etc/shadow|1
+../../../windows/system32/config/sam|1
+..%2F..%2F..%2Fetc%2Fpasswd|1
+%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd|1
+....//....//....//etc/passwd|1
+/etc/passwd|1
+/etc/shadow|1
+/proc/self/environ|1
+c:\windows\system32\cmd.exe|1
+; ls -la|1
+| cat /etc/passwd|1
+&& whoami|1
+; rm -rf /|1
+| net user hacker password /add|1
+$(cat /etc/passwd)|1
+; uname -a|1
+| dir c:\|1
+&& net localgroup administrators hacker /add|1
+%27%20OR%20%271%27%3D%271|1
+%3Cscript%3Ealert%281%29%3C%2Fscript%3E|1
+%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E|1
+%2527|1
+%00|1
+%0a cat /etc/passwd|1
+' OR ''='|1
+OR 1=1|1
+HAVING 1=1--|1
+-1 UNION SELECT 1 2 3--|1
+' AND 1=(SELECT COUNT(*) FROM tabname);--|1
+sElEcT * fRoM uSeRs|1
+SeLeCt PaSsWoRd FrOm AdMiN|1
+uNiOn SeLeCt NuLl--|1
+<ScRiPt>alert(1)</ScRiPt>|1
+<SCRIPT>alert('XSS')</SCRIPT>|1
+<IMG SRC=JaVaScRiPt:alert('XSS')>|1
+hello world|0
+user@example.com|0
+productID=123|0
+search=laptop bags|0
+username=john_doe|0
+page=2|0
+category=electronics|0
+price=499|0
+sort=asc|0
+filter=new|0
+name=Alice Smith|0
+email=alice@gmail.com|0
+city=New York|0
+country=India|0
+zip=110001|0
+phone=9876543210|0
+message=Hello how are you|0
+comment=Great product love it|0
+feedback=The service was excellent|0
+order_id=ORD123456|0
+product=iPhone 15|0
+quantity=2|0
+color=blue|0
+size=medium|0
+brand=Nike|0
+date=2024-01-15|0
+time=14:30:00|0
+language=en|0
+timezone=UTC|0
+currency=USD|0
+format=json|0
+limit=10|0
+offset=0|0
+id=42|0
+user_id=1001|0
+token=abc123def456|0
+session=xyz789|0
+version=2.0|0
+api_key=test_key_12345|0
+callback=handleResponse|0
+redirect=/dashboard|0

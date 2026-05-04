@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adversarial Defence System</title>
+
+<!-- Socket.IO for live WebSocket connection to Flask -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+
+<!-- Chart.js for the accuracy chart -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #21262d;
+  }
+  .header h1 { font-size: 20px; font-weight: 600; color: #f0f6fc; }
+  .header p  { font-size: 13px; color: #7d8590; margin-top: 4px; }
+
+  /* ── Status badge ── */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid;
+  }
+  .status-running  { background: #0f2d20; border-color: #1D9E75; color: #1D9E75; }
+  .status-stopped  { background: #1c1c1c; border-color: #444;    color: #888;    }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-running .status-dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── Control buttons ── */
+  .controls { display: flex; gap: 10px; align-items: center; }
+  
+  button {
+    padding: 8px 18px;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: #21262d;
+    color: #e6edf3;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.15s;
+  }
+  button:hover { background: #30363d; }
+  
+  .btn-start { background: #0f2d20; border-color: #1D9E75; color: #1D9E75; }
+  .btn-start:hover { background: #1D9E75; color: #fff; }
+  .btn-stop  { background: #2d1515; border-color: #E24B4A; color: #E24B4A; }
+  .btn-stop:hover  { background: #E24B4A; color: #fff; }
+
+  /* ── Stat cards ── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+  .stat-card .label {
+    font-size: 11px;
+    color: #7d8590;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  .stat-card .value {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .stat-card .sub {
+    font-size: 11px;
+    color: #7d8590;
+    margin-top: 6px;
+  }
+
+  /* ── Two column layout ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  /* ── Panel ── */
+  .panel {
+    background: #161b22;
+    border: 1px solid #21262d;
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #7d8590;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+  }
+
+  /* ── Live feed ── */
+  .feed { height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .feed::-webkit-scrollbar { width: 4px; }
+  .feed::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+
+  .attack-card {
+    padding: 10px 12px;
+    border-radius: 6px;
+    border-left: 3px solid;
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+  .attack-card.blocked {
+    background: #0f2d20;
+    border-color: #1D9E75;
+  }
+  .attack-card.bypass {
+    background: #2d1515;
+    border-color: #E24B4A;
+  }
+
+  .attack-top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .verdict-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .blocked .verdict-badge { background: #1D9E75; color: #fff; }
+  .bypass  .verdict-badge { background: #E24B4A; color: #fff; }
+  
+  .attack-meta { font-size: 11px; color: #7d8590; }
+  .attack-payload { font-size: 11px; font-family: 'Courier New', monospace; color: #cdd9e5; word-break: break-all; }
+
+  /* ── Retrain log ── */
+  .retrain-log { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .retrain-card {
+    background: #1c2128;
+    border-radius: 6px;
+    padding: 10px 12px;
+    border-left: 3px solid #BA7517;
+    font-size: 12px;
+  }
+  .retrain-card .rtitle { color: #EF9F27; font-weight: 600; margin-bottom: 4px; }
+  .retrain-card .rpayload { color: #7d8590; font-family: monospace; font-size: 11px; }
+
+  /* ── Manual attack input ── */
+  .manual-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #21262d;
+  }
+  .manual-row input {
+    flex: 1;
+    padding: 8px 12px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    color: #e6edf3;
+    font-family: monospace;
+    font-size: 12px;
+  }
+  .manual-row input:focus { outline: none; border-color: #1D9E75; }
+
+  /* ── Chart canvas ── */
+  #accuracyChart { max-height: 180px; }
+  
+  /* ── Empty state ── */
+  .empty { color: #7d8590; font-size: 13px; text-align: center; padding: 40px; }
+</style>
+</head>
+
+<body>
+
+<!-- ── HEADER ── -->
+<div class="header">
+  <div>
+    <h1>Adversarial Defence System</h1>
+    <p id="subtitle">Initialising — connecting to backend...</p>
+  </div>
+  <div class="controls">
+    <div class="status-badge status-stopped" id="status-badge">
+      <div class="status-dot"></div>
+      <span id="status-text">Stopped</span>
+    </div>
+    <button class="btn-start" onclick="startSim()">Start Simulation</button>
+    <button class="btn-stop"  onclick="stopSim()">Stop</button>
+  </div>
+</div>
+
+<!-- ── STAT CARDS ── -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="label">Model accuracy</div>
+    <div class="value" id="stat-accuracy" style="color:#1D9E75">--%</div>
+    <div class="sub" id="stat-version">Model v1</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Attacks blocked</div>
+    <div class="value" id="stat-blocked" style="color:#378ADD">0</div>
+    <div class="sub">Blue team wins</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Bypasses detected</div>
+    <div class="value" id="stat-bypassed" style="color:#E24B4A">0</div>
+    <div class="sub">Red team wins (triggers retrain)</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Total payloads seen</div>
+    <div class="value" id="stat-total" style="color:#BA7517">0</div>
+    <div class="sub" id="stat-bypass-rate">Bypass rate: 0%</div>
+  </div>
+</div>
+
+<!-- ── MAIN GRID ── -->
+<div class="main-grid">
+
+  <!-- LEFT: Live attack feed -->
+  <div class="panel">
+    <div class="panel-title">Live attack feed</div>
+    <div class="feed" id="attack-feed">
+      <div class="empty">Start the simulation to see attacks...</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Chart + Retrain log -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+
+    <!-- Accuracy chart -->
+    <div class="panel">
+      <div class="panel-title">Blue team accuracy — improves after each retrain</div>
+      <canvas id="accuracyChart"></canvas>
+      <div class="empty" id="chart-empty" style="padding:20px">Waiting for first retrain event...</div>
+    </div>
+
+    <!-- Retrain log -->
+    <div class="panel">
+      <div class="panel-title">Retrain log — what the model just learned</div>
+      <div class="retrain-log" id="retrain-log">
+        <div class="empty" style="padding:16px">No retrains yet. Bypass triggers retraining.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Manual attack panel -->
+<div class="panel">
+  <div class="panel-title">Manual attack — type your own payload to test</div>
+  <div class="manual-row">
+    <input type="text" id="manual-input" placeholder="Try: ' OR 1=1--   or   <script>alert(1)</script>   or   ../../../../etc/passwd" />
+    <button onclick="fireManual()">Fire Attack</button>
+  </div>
+</div>
+
+<!-- ── JAVASCRIPT ── -->
+<script>
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+const BACKEND = 'http://localhost:5000';
+
+let blocked   = 0;
+let bypassed  = 0;
+let total     = 0;
+let retrains  = [];
+let feedEmpty = true;
+
+// Accuracy chart data
+let chartLabels = [];
+let chartData   = [];
+let chart       = null;
+
+// ── WebSocket Connection ──────────────────────────────────────────────────────
+
+// Connect to Flask-SocketIO backend
+const socket = io(BACKEND, { transports: ['websocket', 'polling'] });
+
+socket.on('connect', () => {
+  console.log('Connected to backend via WebSocket');
+  document.getElementById('subtitle').textContent = 'Connected to backend — ready';
+});
+
+socket.on('disconnect', () => {
+  document.getElementById('subtitle').textContent = 'Disconnected from backend';
+});
+
+// Called on every attack event pushed from the server
+socket.on('attack_event', (data) => {
+  total++;
+  
+  if (data.verdict === 'BLOCKED') {
+    blocked++;
+  } else {
+    bypassed++;
+  }
+  
+  updateStats();
+  addToFeed(data);
+});
+
+// Called when the Blue Team retrains
+socket.on('retrain_event', (data) => {
+  addRetrainEvent(data);
+  updateAccuracyChart(data);
+  // Update model version in stat card
+  document.getElementById('stat-version').textContent = `Model v${data.model_version}`;
+  document.getElementById('stat-accuracy').textContent = `${data.new_accuracy}%`;
+});
+
+// Called once on connection to show initial numbers
+socket.on('initial_stats', (data) => {
+  blocked  = data.total_blocked  || 0;
+  bypassed = data.total_bypassed || 0;
+  total    = data.total_seen     || 0;
+  
+  document.getElementById('stat-accuracy').textContent = `${data.accuracy || 0}%`;
+  document.getElementById('stat-version').textContent  = `Model v${data.model_version || 1}`;
+  
+  // Restore accuracy history chart if available
+  if (data.accuracy_history && data.accuracy_history.length > 0) {
+    data.accuracy_history.forEach((acc, i) => {
+      chartLabels.push(`Retrain ${i+1}`);
+      chartData.push(acc);
+    });
+    renderChart();
+  }
+  
+  updateStats();
+});
+
+// ── UI Update Functions ───────────────────────────────────────────────────────
+
+function updateStats() {
+  document.getElementById('stat-blocked').textContent  = blocked;
+  document.getElementById('stat-bypassed').textContent = bypassed;
+  document.getElementById('stat-total').textContent    = total;
+  
+  const bypassRate = total > 0 ? ((bypassed / total) * 100).toFixed(1) : 0;
+  document.getElementById('stat-bypass-rate').textContent = `Bypass rate: ${bypassRate}%`;
+}
+
+function addToFeed(data) {
+  const feed = document.getElementById('attack-feed');
+  
+  // Remove "empty" placeholder on first event
+  if (feedEmpty) {
+    feed.innerHTML = '';
+    feedEmpty = false;
+  }
+  
+  // Truncate long payloads for display
+  const payloadDisplay = data.payload.length > 70
+    ? data.payload.substring(0, 70) + '…'
+    : data.payload;
+  
+  // Build the card HTML
+  const card = document.createElement('div');
+  card.className = `attack-card ${data.verdict === 'BLOCKED' ? 'blocked' : 'bypass'}`;
+  card.innerHTML = `
+    <div class="attack-top">
+      <span class="verdict-badge">${data.verdict}</span>
+      <span class="attack-meta">${data.confidence}% conf · ${data.category} · ${data.strategy}</span>
+    </div>
+    <div class="attack-payload">${escapeHtml(payloadDisplay)}</div>
+    ${data.retrained ? '<div style="font-size:10px;color:#EF9F27;margin-top:4px;">↻ Blue team retrained on this bypass</div>' : ''}
+  `;
+  
+  // Insert at top of feed (newest first)
+  feed.insertBefore(card, feed.firstChild);
+  
+  // Keep only last 60 items to avoid memory issues
+  while (feed.children.length > 60) {
+    feed.removeChild(feed.lastChild);
+  }
+}
+
+function addRetrainEvent(data) {
+  const log = document.getElementById('retrain-log');
+  
+  // Remove empty state
+  const empty = log.querySelector('.empty');
+  if (empty) empty.remove();
+  
+  const card = document.createElement('div');
+  card.className = 'retrain-card';
+  card.innerHTML = `
+    <div class="rtitle">Model v${data.model_version} — accuracy now ${data.new_accuracy}%</div>
+    <div class="rpayload">Learned from: ${escapeHtml(data.payload)}</div>
+  `;
+  
+  log.insertBefore(card, log.firstChild);
+  
+  // Keep last 8 retrain entries
+  while (log.children.length > 8) log.removeChild(log.lastChild);
+}
+
+function updateAccuracyChart(data) {
+  chartLabels.push(`v${data.model_version}`);
+  chartData.push(data.new_accuracy);
+  
+  if (!chart) {
+    document.getElementById('chart-empty').style.display = 'none';
+    renderChart();
+  } else {
+    chart.data.labels = chartLabels;
+    chart.data.datasets[0].data = chartData;
+    chart.update('active');
+  }
+}
+
+function renderChart() {
+  const ctx = document.getElementById('accuracyChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: chartLabels,
+      datasets: [{
+        label: 'Accuracy %',
+        data: chartData,
+        borderColor: '#1D9E75',
+        backgroundColor: 'rgba(29,158,117,0.1)',
+        borderWidth: 2,
+        pointRadius: 4,
+        pointBackgroundColor: '#1D9E75',
+        tension: 0.3,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          ticks:  { color: '#7d8590', font: { size: 10 } },
+          grid:   { color: '#21262d' }
+        },
+        y: {
+          min: 70,
+          max: 100,
+          ticks:  { color: '#7d8590', font: { size: 10 },
+                    callback: v => v + '%' },
+          grid:   { color: '#21262d' }
+        }
+      }
+    }
+  });
+}
+
+// ── Control Functions ─────────────────────────────────────────────────────────
+
+async function startSim() {
+  await fetch(`${BACKEND}/api/simulate/start`, { method: 'POST' });
+  setRunning(true);
+}
+
+async function stopSim() {
+  await fetch(`${BACKEND}/api/simulate/stop`, { method: 'POST' });
+  setRunning(false);
+}
+
+async function fireManual() {
+  const input = document.getElementById('manual-input');
+  const payload = input.value.trim();
+  
+  if (!payload) {
+    alert('Please type a payload first. Example: \'  OR 1=1--');
+    return;
+  }
+  
+  await fetch(`${BACKEND}/api/attack/manual`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payload })
+  });
+  
+  input.value = '';
+}
+
+// Press Enter to fire manual attack
+document.getElementById('manual-input').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') fireManual();
+});
+
+function setRunning(isRunning) {
+  const badge = document.getElementById('status-badge');
+  const text  = document.getElementById('status-text');
+  badge.className = `status-badge ${isRunning ? 'status-running' : 'status-stopped'}`;
+  text.textContent = isRunning ? 'Running' : 'Stopped';
+  document.getElementById('subtitle').textContent =
+    isRunning ? 'Simulation active — Red Team attacking, Blue Team defending...'
+              : 'Simulation stopped';
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+</script>
+</body>
+</html>
